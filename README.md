@@ -113,7 +113,7 @@ Partner installs use [GitHub Releases → Latest](https://github.com/oppvera/opp
 
 | Release | Status |
 | --- | --- |
-| [v0.8.1-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.1-preview) | **Current** staff preview (Windows installer). Not Latest — Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1). Tracks [PR #41](https://github.com/oppvera/oppvera-watch/pull/41). No Mac DMG on this preview. |
+| [v0.8.1-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.1-preview) | **Current** staff preview (Windows installer and macOS DMG). Not Latest — Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1). Tracks [PR #41](https://github.com/oppvera/oppvera-watch/pull/41). |
 | [v0.8.0-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.0-preview) | **Deprecated** — superseded by 0.8.1. Do not install. |
 | [v0.7.4-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.4-preview) | **Deprecated** — superseded by 0.8.0. Do not install. |
 | [v0.7.3-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.3-preview) | **Deprecated** — superseded by 0.7.4; **assets removed**. Do not install. |
