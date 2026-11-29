@@ -1,6 +1,6 @@
 {
 	"name": "@oppvera/watch-desktop",
-	"version": "0.8.0",
+	"version": "0.8.1",
 	"private": true,
 	"type": "module",
 	"description": "Oppvera Watch desktop capture client",
