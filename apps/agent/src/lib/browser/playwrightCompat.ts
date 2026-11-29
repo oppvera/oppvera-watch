@@ -162,8 +162,7 @@ class PlaywrightLocatorCompat implements Locator {
 						style.display === "none" ||
 						style.visibility === "hidden" ||
 						style.visibility === "collapse" ||
-						style.opacity === "0" ||
-						style.pointerEvents === "none"
+						style.opacity === "0"
 					) {
 						return true;
 					}
@@ -228,16 +227,10 @@ class PlaywrightLocatorCompat implements Locator {
 
 			const rect = element.getBoundingClientRect();
 			const clientRects = element.getClientRects();
-			const visibleByBrowser =
-				typeof element.checkVisibility === "function"
-					? element.checkVisibility({
-							checkOpacity: true,
-							checkVisibilityCSS: true,
-						})
-					: true;
+			// Firefox checkVisibility() reports false for Gemini's composer while
+			// the box is on screen. Layout and computed style are the visibility test.
 			const visible =
 				element.isConnected &&
-				visibleByBrowser &&
 				!hasHiddenAncestor(element) &&
 				clientRects.length > 0 &&
 				rect.width > 0 &&
