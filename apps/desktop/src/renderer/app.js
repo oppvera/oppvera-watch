@@ -211,7 +211,7 @@ function openCamoufoxHelp() {
   if (macNote) macNote.hidden = windows;
   if (windowsNote) windowsNote.hidden = !windows;
   if (downloadLink) {
-    downloadLink.href = "https://www.python.org/downloads/release/python-31216/";
+    downloadLink.href = "https://www.python.org/downloads/release/python-31210/";
   }
   if (!dialog.open) dialog.showModal();
 }
