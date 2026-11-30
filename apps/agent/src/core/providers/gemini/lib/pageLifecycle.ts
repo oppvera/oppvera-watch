@@ -2,7 +2,7 @@ import type { ProviderConfig } from "../../types.js";
 import { resetProviderPage } from "../../_shared/resetProviderPage.js";
 import { handleGeminiConsentPage } from "./session.js";
 
-export const GEMINI_URL = "https://gemini.google.com/";
+export const GEMINI_URL = "https://gemini.google.com/app";
 
 export async function resetGeminiPage(
 	page: Parameters<ProviderConfig["waitForResponse"]>[0],

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
 	CAMOUFOX_PIP_SPEC,
+	formatPythonSetupError,
 	pythonActivityLine,
 	pythonReleaseSupported,
 	pythonSetupBlockMessage,
@@ -76,5 +77,23 @@ describe("pythonActivityLine", () => {
 	it("drops progress bars that have no words", () => {
 		assert.equal(pythonActivityLine("##########"), null);
 		assert.equal(pythonActivityLine("   "), null);
+	});
+});
+
+describe("formatPythonSetupError", () => {
+	it("tells the user to relaunch when the Python environment cannot be created", () => {
+		const message = formatPythonSetupError(
+			"Creating the Python environment",
+			"exit 1",
+		);
+		assert.match(message, /^Quit Oppvera Watch and open it again/);
+		assert.match(message, /exit 1/);
+	});
+
+	it("leaves later setup failures unchanged", () => {
+		assert.equal(
+			formatPythonSetupError("Installing Camoufox", "exit 1"),
+			"exit 1",
+		);
 	});
 });

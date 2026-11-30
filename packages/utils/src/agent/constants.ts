@@ -31,8 +31,16 @@ export const PROVIDER_EDITOR_SELECTORS: Record<Provider, string[]> = {
 	],
 	gemini: [
 		'div[aria-label="Enter a prompt for Gemini"]',
+		'div[aria-label="Ask Gemini"]',
+		'[aria-label*="prompt for Gemini" i]',
+		'[data-placeholder*="Ask Gemini" i]',
+		'[placeholder*="Ask Gemini" i]',
+		'rich-textarea .ql-editor',
+		'.ql-editor[contenteditable="true"]',
+		'rich-textarea [contenteditable="true"]',
+		'.text-input-field [contenteditable="true"]',
 		'rich-textarea [contenteditable="true"][role="textbox"]',
-		'div[contenteditable="true"][role="textbox"][aria-multiline="true"]'
+		'div[contenteditable="true"][role="textbox"][aria-multiline="true"]',
 	],
 	claude: [
 		'[data-testid="chat-input"]',

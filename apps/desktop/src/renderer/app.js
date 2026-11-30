@@ -76,6 +76,14 @@ function showTab(tabId) {
   });
   if (tabId === "pair") refreshCampaignLabels();
   if (tabId === "bank" || tabId === "run") refreshQueryBank();
+  if (tabId === "providers") revealSetupCallout();
+}
+
+function revealSetupCallout() {
+  const callout = document.getElementById("setupPythonCallout");
+  const setupPython = document.getElementById("setupPython");
+  if (!callout || callout.hidden || !setupPython) return;
+  setupPython.focus();
 }
 
 let bankRefreshSeq = 0;
@@ -267,8 +275,18 @@ function renderPythonStatus(state) {
   link.type = "button";
   link.className = "status-link";
   link.textContent = message;
-  link.title = "How to set up Camoufox";
-  link.addEventListener("click", openCamoufoxHelp);
+  const needsSetup = Boolean(state.python && state.python.needsSetup);
+  link.title = needsSetup
+    ? "Go to Set up Camoufox Python"
+    : "How to set up Camoufox";
+  link.addEventListener("click", () => {
+    if (!needsSetup) {
+      openCamoufoxHelp();
+      return;
+    }
+    userPickedTab = true;
+    showTab("providers");
+  });
   el.appendChild(link);
 }
 

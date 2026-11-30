@@ -46,6 +46,15 @@ export type PythonSetupProgress = {
 };
 
 const SETUP_STEP_TOTAL = 4;
+const RELAUNCH_SETUP_HINT =
+	"Quit Oppvera Watch and open it again, then click Set up Camoufox Python.";
+
+/** The first setup step uses the system Python. A new install is often invisible until relaunch. */
+export function formatPythonSetupError(stepLabel: string, detail: string): string {
+	const clean = detail.trim();
+	if (stepLabel !== "Creating the Python environment") return clean;
+	return clean ? `${RELAUNCH_SETUP_HINT}\n\n${clean}` : RELAUNCH_SETUP_HINT;
+}
 
 /** PyPI release we test against; pairs with a specific Firefox build via browser-pin.json. */
 export const CAMOUFOX_PIP_SPEC = "camoufox==0.5.9";
@@ -425,13 +434,14 @@ export async function setupCamoufoxEnv(
 				report(stepNumber, step.label, detail);
 			});
 		} catch (error) {
+			const detail = error instanceof Error ? error.message : String(error);
 			if (
 				step.label === "Installing Camoufox" &&
 				camoufoxInstallNeedsDifferentPython(error)
 			) {
 				throw new Error(CAMOUFOX_BINARY_INSTALL_MESSAGE);
 			}
-			throw error;
+			throw new Error(formatPythonSetupError(step.label, detail));
 		}
 	}
 	return pythonStatus();
