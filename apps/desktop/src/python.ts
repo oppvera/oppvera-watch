@@ -6,8 +6,15 @@ import { promisify } from "node:util";
 import { ensureSupportDirs } from "./paths.js";
 
 const execFileAsync = promisify(execFile);
-const UNIX_PYTHON_NAMES = ["python3.12", "python3.11", "python3.10", "python3"];
-const FRAMEWORK_VERSIONS = ["3.12", "3.11", "3.10"];
+const UNIX_PYTHON_NAMES = [
+	"python3.12",
+	"python3.13",
+	"python3.14",
+	"python3.11",
+	"python3.10",
+	"python3",
+];
+const FRAMEWORK_VERSIONS = ["3.12", "3.13", "3.14", "3.11", "3.10"];
 const WINDOWS_PY_VERSIONS = ["3.14", "3.13", "3.12", "3.11", "3.10"];
 const WINDOWS_FOLDER_VERSIONS = ["314", "313", "312", "311", "310"];
 const WINDOWS_PYTHON_NAMES = [
@@ -52,6 +59,35 @@ export function formatPythonSetupError(stepLabel: string, detail: string): strin
 /** PyPI release we test against; pairs with a specific Firefox build via browser-pin.json. */
 export const CAMOUFOX_PIP_SPEC = "camoufox==0.5.9";
 
+/**
+ * Newest CPython minor with prebuilt wheels for this Camoufox pin.
+ * zstandard (required by fpgen) publishes wheels through 3.14 and not 3.15,
+ * so a newer interpreter falls back to a source build and asks for Xcode.
+ */
+export const MIN_PYTHON_MINOR = 10;
+export const MAX_PYTHON_MINOR = 14;
+
+export function pythonReleaseSupported(major: number, minor: number): boolean {
+	return major === 3 && minor >= MIN_PYTHON_MINOR && minor <= MAX_PYTHON_MINOR;
+}
+
+export function pythonSetupBlockMessage(tooNew: string | null): string {
+	if (tooNew) {
+		return `Python ${tooNew} is installed. Oppvera Watch uses Python 3.12, 3.13, or 3.14 from python.org. Install Python 3.12, then quit and reopen Oppvera Watch.`;
+	}
+	return "Install Python 3.12 from python.org, then relaunch Oppvera Watch. Docker is not required.";
+}
+
+const CAMOUFOX_BINARY_INSTALL_MESSAGE =
+	"Camoufox could not install a prebuilt package for this Python. Install Python 3.12 from python.org, quit and reopen Oppvera Watch, then run Set up Camoufox Python again.";
+
+function camoufoxInstallNeedsDifferentPython(error: unknown): boolean {
+	const message = error instanceof Error ? error.message : String(error);
+	return /only-binary|from source|build wheel|xcode-select|Failed to build|No matching distribution found/i.test(
+		message,
+	);
+}
+
 function absoluteCandidates(): string[] {
 	const home = homedir();
 	const paths: string[] = [];
@@ -94,15 +130,18 @@ function windowsCandidates(): PythonProbe[] {
 	return probes;
 }
 
-function versionIsSupported(stdout: string): boolean {
+type PythonProbeHit = {
+	bin: string | null;
+	tooNew: string | null;
+};
+
+function parseVersion(stdout: string): { major: number; minor: number } | null {
 	const match = stdout.match(/(\d+)[,\s]+(\d+)/);
-	if (!match) return false;
-	const major = Number(match[1]);
-	const minor = Number(match[2]);
-	return major > 3 || (major === 3 && minor >= 10);
+	if (!match?.[1] || !match[2]) return null;
+	return { major: Number(match[1]), minor: Number(match[2]) };
 }
 
-async function probePython(probe: PythonProbe): Promise<string | null> {
+async function probePython(probe: PythonProbe): Promise<PythonProbeHit> {
 	try {
 		const { stdout } = await execFileAsync(
 			probe.bin,
@@ -113,20 +152,34 @@ async function probePython(probe: PythonProbe): Promise<string | null> {
 			],
 			{ timeout: 5_000, windowsHide: true },
 		);
-		if (!versionIsSupported(stdout)) return null;
-		if (probe.prefix.length === 0) return probe.bin;
+		const version = parseVersion(stdout);
+		if (!version || !pythonReleaseSupported(version.major, version.minor)) {
+			const tooNew =
+				version && version.major === 3 && version.minor > MAX_PYTHON_MINOR
+					? `${version.major}.${version.minor}`
+					: null;
+			return { bin: null, tooNew };
+		}
+		if (probe.prefix.length === 0) return { bin: probe.bin, tooNew: null };
 		const executable = stdout.trim().split(/\r?\n/).pop()?.trim() ?? "";
-		return executable && existsSync(executable) ? executable : null;
+		return {
+			bin: executable && existsSync(executable) ? executable : null,
+			tooNew: null,
+		};
 	} catch {
-		return null;
+		return { bin: null, tooNew: null };
 	}
 }
 
 async function canUse(candidate: string): Promise<boolean> {
-	return (await probePython({ bin: candidate, prefix: [] })) !== null;
+	const hit = await probePython({ bin: candidate, prefix: [] });
+	return hit.bin !== null;
 }
 
-export async function findSystemPython(): Promise<string | null> {
+async function scanSystemPython(): Promise<{
+	bin: string | null;
+	tooNew: string | null;
+}> {
 	const candidates =
 		process.platform === "win32"
 			? windowsCandidates()
@@ -134,11 +187,17 @@ export async function findSystemPython(): Promise<string | null> {
 					...absoluteCandidates().map((bin) => ({ bin, prefix: [] })),
 					...UNIX_PYTHON_NAMES.map((bin) => ({ bin, prefix: [] })),
 				];
+	let tooNew: string | null = null;
 	for (const candidate of candidates) {
-		const resolved = await probePython(candidate);
-		if (resolved) return resolved;
+		const hit = await probePython(candidate);
+		if (hit.bin) return { bin: hit.bin, tooNew: null };
+		if (!tooNew && hit.tooNew) tooNew = hit.tooNew;
 	}
-	return null;
+	return { bin: null, tooNew };
+}
+
+export async function findSystemPython(): Promise<string | null> {
+	return (await scanSystemPython()).bin;
 }
 
 /** Venv interpreter: `Scripts/python.exe` on Windows, `bin/python` on macOS and Linux. */
@@ -211,18 +270,17 @@ export async function pythonStatus(): Promise<PythonStatus> {
 			message: "Camoufox Python environment is ready.",
 		};
 	}
-	const system = await findSystemPython();
-	if (!system) {
+	const system = await scanSystemPython();
+	if (!system.bin) {
 		return {
 			ok: false,
 			pythonBin: null,
-			message:
-				"Install Python 3.12 from python.org, then relaunch Oppvera Watch. Docker is not required.",
+			message: pythonSetupBlockMessage(system.tooNew),
 		};
 	}
 	return {
 		ok: false,
-		pythonBin: system,
+		pythonBin: system.bin,
 		message:
 			"Python is installed. Use Set up Camoufox Python before connecting a provider.",
 	};
@@ -329,7 +387,7 @@ export async function setupCamoufoxEnv(
 			label: "Creating the Python environment",
 			timeout: 60_000,
 			bin: system,
-			args: ["-m", "venv", pythonVenv],
+			args: ["-m", "venv", "--clear", pythonVenv],
 		},
 		{
 			label: "Updating pip",
@@ -341,7 +399,7 @@ export async function setupCamoufoxEnv(
 			label: "Installing Camoufox",
 			timeout: 180_000,
 			bin: "",
-			args: ["-m", "pip", "install", CAMOUFOX_PIP_SPEC],
+			args: ["-m", "pip", "install", "--only-binary=:all:", CAMOUFOX_PIP_SPEC],
 		},
 		{
 			label: "Downloading the Camoufox browser",
@@ -377,6 +435,12 @@ export async function setupCamoufoxEnv(
 			});
 		} catch (error) {
 			const detail = error instanceof Error ? error.message : String(error);
+			if (
+				step.label === "Installing Camoufox" &&
+				camoufoxInstallNeedsDifferentPython(error)
+			) {
+				throw new Error(CAMOUFOX_BINARY_INSTALL_MESSAGE);
+			}
 			throw new Error(formatPythonSetupError(step.label, detail));
 		}
 	}

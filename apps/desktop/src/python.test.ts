@@ -5,6 +5,8 @@ import {
 	CAMOUFOX_PIP_SPEC,
 	formatPythonSetupError,
 	pythonActivityLine,
+	pythonReleaseSupported,
+	pythonSetupBlockMessage,
 	venvInterpreterPath,
 } from "./python.ts";
 
@@ -27,6 +29,28 @@ describe("venvInterpreterPath", () => {
 			venvInterpreterPath(root, "linux"),
 			join(root, "bin", "python"),
 		);
+	});
+});
+
+describe("pythonReleaseSupported", () => {
+	it("accepts 3.10 through 3.14", () => {
+		assert.equal(pythonReleaseSupported(3, 9), false);
+		assert.equal(pythonReleaseSupported(3, 10), true);
+		assert.equal(pythonReleaseSupported(3, 12), true);
+		assert.equal(pythonReleaseSupported(3, 14), true);
+		assert.equal(pythonReleaseSupported(3, 15), false);
+		assert.equal(pythonReleaseSupported(4, 0), false);
+	});
+});
+
+describe("pythonSetupBlockMessage", () => {
+	it("names a too-new interpreter", () => {
+		assert.match(pythonSetupBlockMessage("3.15"), /Python 3\.15 is installed/);
+		assert.match(pythonSetupBlockMessage("3.15"), /Python 3\.12/);
+	});
+
+	it("asks for Python 3.12 when nothing usable is installed", () => {
+		assert.match(pythonSetupBlockMessage(null), /Install Python 3\.12/);
 	});
 });
 
