@@ -118,7 +118,7 @@ type AppState = {
 	lastSyncUploaded: number | null;
 	lastSyncFailed: number | null;
 	lastError: string | null;
-	python: { ok: boolean; message: string };
+	python: { ok: boolean; message: string; needsSetup: boolean };
 	appVersion: string;
 	appVersionLabel: string;
 	scheduleNote: string;
@@ -143,6 +143,8 @@ let python = {
 	message: "Checking Python…",
 	pythonBin: null as string | null,
 };
+let pythonSetupRunning = false;
+let pythonCheck: Promise<void> | null = null;
 
 function supportEnv() {
 	const dirs = ensureSupportDirs();
@@ -262,7 +264,11 @@ async function snapshot(): Promise<AppState> {
 		lastSyncUploaded,
 		lastSyncFailed,
 		lastError,
-		python: { ok: python.ok, message: python.message },
+		python: {
+			ok: python.ok,
+			message: python.message,
+			needsSetup: !python.ok && Boolean(python.pythonBin),
+		},
 		appVersion: WATCH_VERSION.version,
 		appVersionLabel: formatWatchVersionLabel(),
 		scheduleNote: scheduleSummaries.length
@@ -345,6 +351,7 @@ async function runScheduledBankIfDue(): Promise<void> {
 	if (!python.ok) return;
 	running = true;
 	runCancelled = false;
+	lastError = null;
 	runItems = [];
 	try {
 		await captureCampaignIds(campaignIds, providers);
@@ -563,6 +570,20 @@ async function refreshPython(): Promise<void> {
 	}
 }
 
+function recheckPythonIfNeeded(): void {
+	if (running || python.ok || pythonSetupRunning || pythonCheck) return;
+	pythonCheck = refreshPython()
+		.then(async () => {
+			if (win && !win.isDestroyed()) await pushState();
+		})
+		.catch((error) => {
+			console.error("[watch] python recheck failed:", error);
+		})
+		.finally(() => {
+			pythonCheck = null;
+		});
+}
+
 async function syncPending(campaignId?: string): Promise<void> {
 	const pending = pendingCaptures().filter((capture) =>
 		campaignId ? capture.campaign_id === campaignId : true,
@@ -665,6 +686,7 @@ const createWindow = () => {
 	});
 	win.on("focus", () => {
 		publishLabelRefresh();
+		recheckPythonIfNeeded();
 		if (running) return;
 		void refreshActiveBank()
 			.then(() => pushState())
@@ -883,13 +905,32 @@ ipcMain.handle(
 );
 
 ipcMain.handle("watch:setupPython", async (event) => {
-	python = await setupCamoufoxEnv((progress) => {
-		if (!event.sender.isDestroyed()) {
-			event.sender.send("watch:pythonProgress", progress);
+	pythonSetupRunning = true;
+	try {
+		python = await setupCamoufoxEnv((progress) => {
+			if (!event.sender.isDestroyed()) {
+				event.sender.send("watch:pythonProgress", progress);
+			}
+		});
+		if (python.pythonBin) process.env.CAMOUFOX_PYTHON_BIN = python.pythonBin;
+		if (python.ok) lastError = null;
+		return pushState();
+	} catch (error) {
+		const detail = error instanceof Error ? error.message : String(error);
+		lastError = detail;
+		try {
+			python = await pythonStatus();
+			if (python.pythonBin) {
+				process.env.CAMOUFOX_PYTHON_BIN = python.pythonBin;
+			}
+		} catch (statusError) {
+			console.error("[watch] python status after setup failed:", statusError);
 		}
-	});
-	if (python.pythonBin) process.env.CAMOUFOX_PYTHON_BIN = python.pythonBin;
-	return pushState();
+		await pushState();
+		throw new Error(detail);
+	} finally {
+		pythonSetupRunning = false;
+	}
 });
 
 ipcMain.handle("watch:syncNow", async () => {
@@ -1113,6 +1154,7 @@ ipcMain.handle(
 	if (!python.ok) throw new Error(python.message);
 	running = true;
 	runCancelled = false;
+	lastError = null;
 	try {
 		await captureCampaign({
 			device,
@@ -1150,6 +1192,7 @@ ipcMain.handle(
 		if (!python.ok) throw new Error(python.message);
 		running = true;
 		runCancelled = false;
+		lastError = null;
 		try {
 			await captureCampaign({
 				device,
@@ -1186,6 +1229,7 @@ ipcMain.handle(
 		if (!python.ok) throw new Error(python.message);
 		running = true;
 		runCancelled = false;
+		lastError = null;
 		runItems = [];
 		try {
 			await captureCampaignIds(ids, selected);
