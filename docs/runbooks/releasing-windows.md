@@ -1,25 +1,31 @@
 # Releasing the Windows app
 
-Build on **Windows 11** (x64) with this repository, **Node.js 20+**, and **pnpm 10**. Partners install from a **GitHub Release** installer; they do not need Git or Node.
+Build on **Windows 11** (x64) with this repository, **Node.js 20+**, and **pnpm 10**. Staff install an unsigned NSIS installer from a GitHub **pre-release**. They do not need Git or Node.
 
-macOS shipping today is documented in [releasing-macos.md](releasing-macos.md). Windows is **desktop v2** in [02-watch-desktop-electron.md](../plans/02-watch-desktop-electron.md): same Electron app and capture stack, different packaging and a few platform-specific code paths.
+macOS shipping today is documented in [releasing-macos.md](releasing-macos.md). Windows is the same Electron app and capture stack, with different packaging and a few platform-specific code paths.
 
 ## Where we are today
 
+Windows ships as an **unsigned** internal preview. [v0.8.2-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.2-preview) is the current staff preview (Windows installer and macOS DMG). **Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1)** for the Visibility download. The staff table in [README.md](../../README.md) is the index of which preview is current.
+
+The Windows asset is `OppveraWatch-x64-setup.exe`. It is an unsigned NSIS installer. SmartScreen says Windows protected your PC; staff choose **More info → Run anyway**. About shows the `version` in [apps/desktop/package.json](../../apps/desktop/package.json). There is still no `dist:win` script. The build command is in [Produce an installer](#produce-an-installer).
+
+Signing is not set up. The plan is [Azure Artifact Signing](#get-an-azure-artifact-signing-certificate) (Public Trust for **Oppkey, Inc.**). Until that account exists, keep publishing the unsigned installer as a pre-release.
+
 | Area | macOS (shipped) | Windows (this runbook) |
 | --- | --- | --- |
-| Packaged target | `pnpm dist:mac` → arm64 `.dmg` | **Not wired yet** — no `dist:win` script or `electron-builder` `win` block |
-| App data paths | `~/Library/Application Support/Oppvera Watch/` | `%APPDATA%\Oppvera Watch\` (already in [paths.ts](../../apps/desktop/src/paths.ts)) |
+| Who installs it | Partners, via GitHub Releases **Latest** | Internal staff, via a GitHub **pre-release**. Latest stays v0.7.1 |
+| Packaged target | `pnpm dist:mac` → arm64 `.dmg` | Manual `electron-builder --win --x64`. No `dist:win` script and no `win` block in `package.json` |
+| Signature | Developer ID, notarized | **Unsigned.** Plan: Azure Artifact Signing |
+| App data paths | `~/Library/Application Support/Oppvera Watch/` | `%APPDATA%\Oppvera Watch\` ([paths.ts](../../apps/desktop/src/paths.ts)) |
 | Camoufox / fonts | macOS font probes | Windows uses PowerShell font listing ([camoufox.ts](../../apps/agent/src/lib/browser/camoufox.ts)) |
 | Child process cleanup | `SIGTERM` / process group | `taskkill` ([main.ts](../../apps/desktop/src/main.ts)) |
-| Python discovery / venv | macOS paths + `venv/bin/python` | **Needs work** — [python.ts](../../apps/desktop/src/python.ts) is macOS-oriented |
-| Child `PATH` / Node binary | Homebrew paths, `:` delimiter | **Needs work** — [childEnv](../../apps/desktop/src/main.ts) and [childNodeBin](../../apps/desktop/src/main.ts) assume Unix |
-
-Treat the sections below as the **maintainer checklist** to go from “Windows 11 machine available” to a signed or unsigned installer on GitHub Releases.
+| Python discovery / venv | Framework paths + `venv/bin/python` | [python.ts](../../apps/desktop/src/python.ts) probes Windows Python 3.10–3.14 and uses `Scripts\python.exe`. Python 3.15 is rejected |
+| Child `PATH` / Node binary | Homebrew paths, `:` delimiter | [childEnv](../../apps/desktop/src/main.ts) still joins `PATH` with `:`. Packaged builds spawn Electron as Node via `process.execPath` |
 
 ## One-time setup on your Windows 11 machine
 
-Do this on the PC that will run `pnpm dist:win` and smoke tests.
+Do this on the PC that builds the installer and runs smoke tests.
 
 ### Tools
 
@@ -66,24 +72,19 @@ pnpm install
 
 Electron ships its own runtime; partners need the **Microsoft Visual C++ Redistributable** only if a dependency doc calls for it. If the packaged app fails to start with a DLL error, install the latest [VC++ redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) on the test machine.
 
-## Repository work before the first Windows installer
+## Packaging script (not in the repo yet)
 
-Complete these on a branch, merge to `main`, then follow [Produce an installer](#produce-an-installer) on Windows.
+Staff previews are already built with the manual command in [Produce an installer](#produce-an-installer). These items would turn that command into `pnpm dist:win`. They are not required to cut another unsigned preview.
 
 ### 1. Windows Python paths (`apps/desktop/src/python.ts`)
 
-- **Discover Python** using Windows-friendly candidates, for example:
-  - `py -3.12`, `py -3.11`, `py -3.10` (Windows launcher)
-  - `%LocalAppData%\Programs\Python\Python312\python.exe`
-  - `C:\Program Files\Python312\python.exe`
-  - `python3`, `python` on `PATH` after the Store alias is off
-- **Virtualenv interpreter**: use `Scripts\python.exe` under the app venv, not `bin/python`:
+Done in the app that the unsigned preview ships. Discovery uses `py -3.14` through `py -3.10`, then `%LocalAppData%\Programs\Python\Python3xx\python.exe` and `C:\Program Files\Python3xx\python.exe`. Python 3.15 is rejected. The venv interpreter is:
 
-  ```text
-  %APPDATA%\Oppvera Watch\python-venv\Scripts\python.exe
-  ```
+```text
+%APPDATA%\Oppvera Watch\python-venv\Scripts\python.exe
+```
 
-- Keep the same UX: first-run message points to python.org; **Set up Camoufox Python** runs `venv` → pinned `pip install` (`CAMOUFOX_PIP_SPEC` in `python.ts`) → `camoufox fetch` for that wheel’s stamped browser build (same as macOS, longer on first run).
+**Set up Camoufox Python** links to the Python 3.12.10 installers and runs `venv` → pinned `pip install` (`CAMOUFOX_PIP_SPEC` in `python.ts`) → `camoufox fetch`.
 
 ### 2. Child process environment (`apps/desktop/src/main.ts`)
 
@@ -126,8 +127,10 @@ In `apps/desktop/package.json` → `"build"`, add a `win` section, for example:
 }
 ```
 
-- **Icon**: create `apps/desktop/build/icon.ico` (256×256 multi-size). Source art is `build/icon.png`; convert with ImageMagick, GIMP, or an online `.ico` generator. Document regeneration in [apps/desktop/build/README.md](../../apps/desktop/build/README.md).
-- **Architecture**: ship **x64** first on Windows 11. Arm64 Windows is optional later.
+The unsigned preview does not use this block. The build command passes `--config.win.icon=build/icon.png`. electron-builder’s default NSIS is one-click and per-user.
+
+- **Icon**: `apps/desktop/build/icon.png` is what the preview uses. An `.ico` is only needed if you switch to the `win.icon` block above.
+- **Architecture**: ship **x64** on Windows 11. Arm64 Windows is optional later.
 
 ### 5. CI (optional)
 
@@ -171,80 +174,152 @@ Keyboard shortcut for DevTools on Windows is **Ctrl+Shift+I** (not Option-Comman
 
 Camoufox caches its Firefox build under the user profile (Camoufox default; not overridden in this repo). Session JSON is secret — never log or upload it.
 
-## Code signing (recommended before external partners)
+## Code signing
 
-Unsigned Windows builds often trigger **Microsoft Defender SmartScreen** (“Windows protected your PC”). For a smoother install:
+Current Windows previews are **unsigned**. SmartScreen shows “Windows protected your PC.” Staff use **More info → Run anyway**.
 
-| Approach | When to use |
-| --- | --- |
-| **Unsigned** | Internal Oppkey testing only; click **More info → Run anyway** on SmartScreen |
-| **Standard code signing** (Authenticode) | Design partners and customers; reduces SmartScreen friction over time as reputation builds |
-| **EV code signing** | Faster SmartScreen trust; hardware token or HSM; org verification |
+The plan is **Azure Artifact Signing** (formerly Trusted Signing), Basic plan, Public Trust, legal name **Oppkey, Inc.** The certificate name is that legal name. It cannot be “Oppvera Watch.” This is not Microsoft Store submission. The signed file still goes on the GitHub pre-release as `OppveraWatch-x64-setup.exe`.
 
-Typical **electron-builder** env vars on the build machine (store in a private script, never commit):
+A signed file can still show SmartScreen until Windows has seen enough downloads of that publisher. Signing removes the “unknown publisher” label. It does not skip reputation.
+
+| Approach | What it is | This repo |
+| --- | --- | --- |
+| **Unsigned** | No certificate. SmartScreen requires **More info → Run anyway** | What we ship today |
+| **Azure Artifact Signing** | Microsoft’s cloud Authenticode service. Public Trust certificate for the validated company. Basic is $9.99/month for 5,000 signatures | **Plan.** Steps below |
+| **Standard code signing** (Authenticode) | An Organization Validation certificate you buy from a public CA (SSL.com, Sectigo, DigiCert). The private key lives on a hardware token or that CA’s cloud HSM. electron-builder signs with `signtool` | Not the plan. Same signature format as Azure, different vendor and a higher yearly price |
+| **EV code signing** | Extended Validation. Stricter company check, key on a hardware token, faster SmartScreen reputation, several hundred dollars a year | Not the plan |
+
+### What “standard code signing (Authenticode)” means
+
+Authenticode is the signature format Windows checks on an `.exe`. A standard code signing certificate is an OV certificate from a CA other than this Azure service. You pay the CA by the year (SSL.com lists the certificate at $129/year, then a YubiKey or their eSigner service on top). Since June 2023 the private key cannot be a loose `.pfx` generated on disk. The CA ships a token, or you sign through their cloud HSM.
+
+On the build machine that looks like this. Keep the password out of git:
 
 ```text
-CSC_LINK=path\to\certificate.pfx
-CSC_KEY_PASSWORD=***
+WIN_CSC_LINK=path\to\certificate.pfx
+WIN_CSC_KEY_PASSWORD=***
 ```
 
-Or use a certificate in the Windows certificate store and set `certificateSubjectName` in the `win` block to match the publisher in the cert.
+A token cert shows up in the Windows certificate store. Leave `CSC_IDENTITY_AUTO_DISCOVERY` unset so electron-builder can find it, or set `certificateSubjectName` to the publisher on the certificate.
 
-This is **not** the Microsoft Store. You keep publishing the same GitHub Release installer URL pattern as macOS, with a Windows asset name (see below).
+Azure Artifact Signing produces an Authenticode signature too. The difference is that Microsoft holds the key and bills $9.99/month. You do not buy a token and you do not set `WIN_CSC_LINK`.
 
-Signing does not replace functional testing: run the **installed** `.exe` from `%LocalAppData%\Programs\` or the path chosen in the NSIS wizard, not only the unpacked dev app.
+### Get an Azure Artifact Signing certificate
+
+Official setup: [Quickstart: Set up Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart). Pricing: [Artifact Signing pricing](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/).
+
+1. Create an Azure account and upgrade the subscription to **pay-as-you-go**. A free, trial, or credit-only subscription cannot create this resource. Pay-as-you-go has no monthly fee by itself. A credit card is required.
+2. In the portal, register the resource provider `Microsoft.CodeSigning` on that subscription (Subscriptions → the subscription → Resource providers).
+3. Create an **Artifact Signing** account in a [supported region](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart#azure-regions-that-support-artifact-signing) (East US and West US are both available). Choose the **Basic** pricing tier. Billing starts when this account is created, including while identity validation is still in progress. The charge is $9.99 for the month and is not prorated. Identity validation cannot be done before the account exists.
+4. Assign yourself the **Artifact Signing Identity Verifier** role if **New identity** is disabled.
+5. On that account, create an identity validation: **Organization**, **Public**. Use the legal name **Oppkey, Inc.** exactly as it appears on the articles of incorporation, the registered address, the company website, and a business identifier (EIN or state registration number).
+6. Primary email: a real person’s mailbox on a domain the company owns. Not a shared mailbox or a distribution list. It must accept links from outside senders. The verification link expires in seven days. Secondary email: a different address on the same domain. A list is fine for the secondary address.
+7. The named person completes an individual check: government photo ID whose name matches the form, a phone, and Microsoft Authenticator for the face check. Do that step off a VPN.
+8. Have these ready if Microsoft asks (three upload attempts): articles of incorporation or a business registration listing that legal name and address, and a domain registration or renewal invoice listing the company and the domain. Documents should be from the last 12 months. If a document expires, it needs at least two months of life left.
+9. Wait until the identity validation status is **Completed**. Microsoft says this takes 1 to 30 business days. If it fails, delete the Artifact Signing account so the $9.99 stops.
+10. Create a **Public Trust** certificate profile on that account. The certificate subject is **Oppkey, Inc.** You cannot set a custom common name.
+11. In Microsoft Entra, register an app, create a client secret, and grant that app the **Artifact Signing Certificate Profile Signer** role on the certificate profile. Save the tenant ID, application (client) ID, and secret value. The secret is shown once. Do not commit it.
+
+### Sign a build after the certificate profile exists
+
+This repo uses electron-builder 26. That version reads `win.azureSignOptions`. Set the three Azure environment variables in the PowerShell session that runs electron-builder. Do not set `CSC_IDENTITY_AUTO_DISCOVERY=false` for a signed build. That flag is only for the unsigned preview command below.
+
+```powershell
+$env:AZURE_TENANT_ID = "<tenant id>"
+$env:AZURE_CLIENT_ID = "<application client id>"
+$env:AZURE_CLIENT_SECRET = "<client secret value>"
+```
+
+Pass the account names on the electron-builder command (they are not secrets). `publisherName` must match the validated legal name. `endpoint` must be the endpoint for the account’s region. East US is `https://eus.codesigning.azure.net/`. The full table is in the quickstart.
+
+```text
+--config.win.azureSignOptions.publisherName="Oppkey, Inc."
+--config.win.azureSignOptions.endpoint="https://eus.codesigning.azure.net/"
+--config.win.azureSignOptions.certificateProfileName="<certificate profile name>"
+--config.win.azureSignOptions.codeSigningAccountName="<artifact signing account name>"
+```
+
+electron-builder signs `Oppvera Watch.exe`, the NSIS uninstaller, and `Oppvera Watch Setup <version>.exe`. The log line `signing with signtool.exe` also appears on an unsigned build. Check the file:
+
+```powershell
+Get-AuthenticodeSignature "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.2.exe" | Format-List Status, SignerCertificate
+```
+
+`Status` must be `Valid`, and the signer must be Oppkey, Inc. Then install that downloaded file and confirm SmartScreen shows Oppkey, Inc.
+
+Replace the preview asset with `gh release upload --clobber` and keep the release a pre-release, so Latest stays v0.7.1. Update the release notes that say the Windows installer is unsigned.
+
+Signing does not replace functional testing. Run the installed `.exe`, then pair, capture, and sync.
 
 ## Produce an installer
 
-After [repository work](#repository-work-before-the-first-windows-installer) is on `main`:
+There is no `pnpm dist:win` yet. From the repo root in PowerShell, on the commit you intend to ship:
 
 1. Bump `"version"` in [apps/desktop/package.json](../../apps/desktop/package.json). The footer and About panel show that number.
-2. From the repo root in PowerShell or Git Bash:
+2. Build an **unsigned** installer. `CSC_IDENTITY_AUTO_DISCOVERY=false` keeps electron-builder from picking up a cert in the Windows store. Omit that variable, and add the Azure flags in [Sign a build after the certificate profile exists](#sign-a-build-after-the-certificate-profile-exists), when you mean to sign.
 
    ```powershell
-   pnpm install
-   pnpm dist:win
+   $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
+   if (Test-Path apps\desktop\.stage) { Remove-Item -Recurse -Force apps\desktop\.stage }
+   pnpm --filter @oneglanse/types --filter @oneglanse/errors --filter @oneglanse/utils --filter @oneglanse/agent --filter @oppvera/watch-desktop build
+   pnpm --filter @oppvera/watch-desktop deploy --prod apps/desktop/.stage
+   Copy-Item -Recurse -Force apps\desktop\build apps\desktop\.stage\build
+   pnpm --dir apps/desktop exec electron-builder --projectDir .stage --win --x64 --config.directories.output=release --config.win.icon=build/icon.png
    ```
 
-3. Artifact location (exact name follows `productName` and version):
+3. Artifact:
 
    ```text
-   apps\desktop\release\Oppvera Watch Setup <version>.exe
+   apps\desktop\.stage\release\Oppvera Watch Setup <version>.exe
    ```
 
-   NSIS may also emit an unpacked dir under `release\win-unpacked\` for debugging.
+   An unpacked app is under `apps\desktop\.stage\release\win-unpacked\` for debugging.
 
-4. Copy the installer **outside** this git checkout and smoke-test on a clean Windows profile if possible:
+4. Confirm it is unsigned before you upload an unsigned preview:
+
+   ```powershell
+   Get-AuthenticodeSignature "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.2.exe"
+   ```
+
+   `Status` is `NotSigned`. Ignore a log line that says `signing with signtool.exe`. That line also appears on this unsigned build.
+
+5. Copy the installer **outside** this git checkout and smoke-test on a clean Windows profile if possible:
 
    - Install, launch, pair, Camoufox setup, one provider, one query, sync.
    - Uninstall from **Settings → Apps** and confirm user data under `%APPDATA%\Oppvera Watch\` is left in place (expected — partners may reinstall).
 
-5. Do **not** commit `apps/desktop/release/` or `apps/desktop/.stage/`.
-
-`pnpm dist:win` should mirror `pnpm dist:mac`: build capture packages, `pnpm deploy` for a real `node_modules`, then electron-builder.
+6. Do **not** commit `apps/desktop/release/` or `apps/desktop/.stage/`.
 
 ## Publish the file
 
-GitHub Releases on `oppvera/oppvera-watch` hold the bytes. Tag the commit you built. Push the tag to **`oppvera`**, never `oneglanse`.
+GitHub Releases on `oppvera/oppvera-watch` hold the bytes. The remote is `origin` (`oppvera/oppvera-watch`). Push tags there, never to `oneglanse`.
 
-Use a **stable download filename** so hosted Oppvera can link `releases/latest` (parallel to the Mac DMG):
+Publish Windows as a **pre-release** so it does not become Latest. Latest stays **v0.7.1** until a partner Windows release is an explicit decision. Put the Windows installer and the Mac DMG for the same version on one preview tag when both exist.
+
+Rename the installer to the stable asset name and upload it. If the preview tag already exists, use `gh release upload --clobber` instead of `gh release create`.
 
 ```powershell
-Copy-Item "apps\desktop\release\Oppvera Watch Setup 0.8.0.exe" $env:TEMP\OppveraWatch-x64-setup.exe
-gh release create v0.8.0 `
+Copy-Item "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.2.exe" $env:TEMP\OppveraWatch-x64-setup.exe
+gh release upload v0.8.2-preview $env:TEMP\OppveraWatch-x64-setup.exe --repo oppvera/oppvera-watch --clobber
+```
+
+Creating a new preview tag:
+
+```powershell
+gh release create v0.8.2-preview `
   --repo oppvera/oppvera-watch `
-  --title "Oppvera Watch 0.8.0" `
-  --notes "Windows x64 NSIS installer. Pair from the Oppvera Visibility page. Python 3.10+ from python.org is required once." `
+  --prerelease `
+  --target <commit> `
+  --title "Oppvera Watch 0.8.2 preview (Windows and Mac)" `
+  --notes-file notes.md `
   $env:TEMP\OppveraWatch-x64-setup.exe
 ```
 
-Suggested latest download URL (add when the first Windows release ships):
+Do not publish `OppveraWatch-x64-setup.exe` on a release that is Latest until Windows is ready for the Visibility download. The partner URL would then be:
 
 ```text
 https://github.com/oppvera/oppvera-watch/releases/latest/download/OppveraWatch-x64-setup.exe
 ```
-
-You can attach **both** Mac and Windows assets to one release tag (e.g. `v0.8.0`) or ship Windows on its own tag until versioning aligns — prefer **one tag per semver** with both platforms when both are ready.
 
 ### Hosted Oppvera download button
 
@@ -254,7 +329,7 @@ Today the Visibility page points at the Mac DMG. When Windows is ready, add **Do
 
 ### SmartScreen or “Unknown publisher”
 
-Expected for unsigned builds. Sign the installer or use an internal distribution channel until reputation builds.
+Expected for the unsigned preview. Use **More info → Run anyway**, or follow [Code signing](#code-signing) when the Azure certificate exists. A newly signed build can still show SmartScreen until that publisher has download reputation.
 
 ### `python` opens the Store or is not found
 
@@ -272,14 +347,14 @@ Check DevTools console and verbose logs (`WATCH_DEBUG_LOGS=1`). Confirm Windows 
 
 Usually pairing token or campaign id — not OS-specific. Confirm `%APPDATA%\Oppvera Watch\devices.json` has the expected campaign and that HTTPS to Oppvera is allowed.
 
-## Every release (after the first installer)
+## Every release
 
-- [ ] Bump `apps/desktop/package.json` version (single semver across Mac and Windows when both ship from the same tag).
-- [ ] Run `pnpm dist:win` on Windows with signing secrets loaded if you sign.
-- [ ] Confirm the log shows signing (or a deliberate unsigned internal build).
-- [ ] Smoke-test the **downloaded** installer: install, open without SmartScreen workarounds if signed, pair, capture, sync.
-- [ ] Tag, push to `oppvera`, `gh release create` with `OppveraWatch-x64-setup.exe` (and Mac DMG if same version).
-- [ ] Update release notes: Python one-time setup, pairing per campaign, link to this doc for maintainers.
+- [ ] Bump `apps/desktop/package.json` version (same semver as the Mac build when both ship on one tag).
+- [ ] Run the [unsigned build command](#produce-an-installer), or the Azure-signed command once the certificate profile exists.
+- [ ] `Get-AuthenticodeSignature` shows `NotSigned` for an unsigned preview, or `Valid` with signer Oppkey, Inc. for a signed build.
+- [ ] Smoke-test the **downloaded** installer: install, pair, capture, sync. Unsigned builds need **More info → Run anyway**.
+- [ ] Upload `OppveraWatch-x64-setup.exe` to the preview tag as a **pre-release**. Latest stays v0.7.1.
+- [ ] Update the staff table in [README.md](../../README.md) and the release notes: Python 3.12.10, pairing, and whether the Windows installer is signed.
 
 ## Related docs
 
