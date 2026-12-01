@@ -286,6 +286,31 @@ export async function pythonStatus(): Promise<PythonStatus> {
 	};
 }
 
+/**
+ * Camoufox prints download failures on stdout. Keep the error text, not the
+ * progress bar that filled the pipe just before the process exited.
+ */
+export function formatStepFailure(
+	code: number | null,
+	output: string,
+): string {
+	const lines = output
+		.replace(/\u001b\[[0-9;]*m/g, "")
+		.replace(/\r/g, "\n")
+		.split("\n")
+		.map((line) => line.replace(/\s+/g, " ").trim())
+		.filter((line) => line.length > 0 && /[A-Za-z]/.test(line));
+	const failures = lines.filter((line) =>
+		/error|fail|checksum|no space|denied|timed out|not found|exception|errno/i.test(
+			line,
+		),
+	);
+	const kept = (failures.length > 0 ? failures : lines.slice(-6)).slice(-8);
+	const body = kept.join("\n").slice(-1500);
+	const exit = `exit ${code ?? "unknown"}`;
+	return body ? `${body}\n${exit}` : exit;
+}
+
 /** Keep a short readable line from pip or camoufox. Progress bars with no words are dropped. */
 export function pythonActivityLine(line: string): string | null {
 	const clean = line
@@ -304,7 +329,7 @@ function runStep(
 ): Promise<void> {
 	return new Promise((resolve, reject) => {
 		const child = spawn(bin, args, { windowsHide: true });
-		let stderr = "";
+		let output = "";
 		let buffer = "";
 		let settled = false;
 		let timedOut = false;
@@ -319,9 +344,9 @@ function runStep(
 			timedOut = true;
 			child.kill();
 		}, timeout);
-		const consume = (chunk: Buffer | string, isErr: boolean) => {
+		const consume = (chunk: Buffer | string, _isErr: boolean) => {
 			const text = String(chunk);
-			if (isErr) stderr = (stderr + text).slice(-4000);
+			output = (output + text).slice(-8000);
 			buffer += text;
 			const parts = buffer.split(/\r?\n|\r/);
 			buffer = parts.pop() ?? "";
@@ -342,14 +367,7 @@ function runStep(
 				finish();
 				return;
 			}
-			finish(
-				new Error(
-					[`exit ${code ?? "unknown"}`, stderr.trim()]
-						.filter(Boolean)
-						.join("\n")
-						.slice(0, 2000),
-				),
-			);
+			finish(new Error(formatStepFailure(code, output)));
 		});
 	});
 }
@@ -427,8 +445,12 @@ export async function setupCamoufoxEnv(
 			await runStep(bin, args, step.timeout, (line) => {
 				const detail = pythonActivityLine(line);
 				if (!detail || detail === lastDetail) return;
+				const failure =
+					/error|fail|checksum|no space|denied|timed out|exception|errno/i.test(
+						detail,
+					);
 				const now = Date.now();
-				if (now - lastDetailAt < 300) return;
+				if (!failure && now - lastDetailAt < 300) return;
 				lastDetail = detail;
 				lastDetailAt = now;
 				report(stepNumber, step.label, detail);
