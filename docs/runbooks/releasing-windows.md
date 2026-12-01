@@ -6,7 +6,7 @@ macOS shipping today is documented in [releasing-macos.md](releasing-macos.md). 
 
 ## Where we are today
 
-Windows ships as an **unsigned** internal preview. [v0.8.2-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.2-preview) is the current staff preview (Windows installer and macOS DMG). **Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1)** for the Visibility download. The staff table in [README.md](../../README.md) is the index of which preview is current.
+Windows ships as an **unsigned** internal preview. [v0.8.3-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.3-preview) is the current staff preview (Windows installer and macOS DMG). **Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1)** for the Visibility download. The staff table in [README.md](../../README.md) is the index of which preview is current.
 
 The Windows asset is `OppveraWatch-x64-setup.exe`. It is an unsigned NSIS installer. SmartScreen says Windows protected your PC; staff choose **More info → Run anyway**. About shows the `version` in [apps/desktop/package.json](../../apps/desktop/package.json). There is still no `dist:win` script. The build command is in [Produce an installer](#produce-an-installer).
 
@@ -242,7 +242,7 @@ Pass the account names on the electron-builder command (they are not secrets). `
 electron-builder signs `Oppvera Watch.exe`, the NSIS uninstaller, and `Oppvera Watch Setup <version>.exe`. The log line `signing with signtool.exe` also appears on an unsigned build. Check the file:
 
 ```powershell
-Get-AuthenticodeSignature "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.2.exe" | Format-List Status, SignerCertificate
+Get-AuthenticodeSignature "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.3.exe" | Format-List Status, SignerCertificate
 ```
 
 `Status` must be `Valid`, and the signer must be Oppkey, Inc. Then install that downloaded file and confirm SmartScreen shows Oppkey, Inc.
@@ -278,7 +278,7 @@ There is no `pnpm dist:win` yet. From the repo root in PowerShell, on the commit
 4. Confirm it is unsigned before you upload an unsigned preview:
 
    ```powershell
-   Get-AuthenticodeSignature "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.2.exe"
+   Get-AuthenticodeSignature "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.3.exe"
    ```
 
    `Status` is `NotSigned`. Ignore a log line that says `signing with signtool.exe`. That line also appears on this unsigned build.
@@ -299,18 +299,18 @@ Publish Windows as a **pre-release** so it does not become Latest. Latest stays 
 Rename the installer to the stable asset name and upload it. If the preview tag already exists, use `gh release upload --clobber` instead of `gh release create`.
 
 ```powershell
-Copy-Item "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.2.exe" $env:TEMP\OppveraWatch-x64-setup.exe
-gh release upload v0.8.2-preview $env:TEMP\OppveraWatch-x64-setup.exe --repo oppvera/oppvera-watch --clobber
+Copy-Item "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.3.exe" $env:TEMP\OppveraWatch-x64-setup.exe
+gh release upload v0.8.3-preview $env:TEMP\OppveraWatch-x64-setup.exe --repo oppvera/oppvera-watch --clobber
 ```
 
 Creating a new preview tag:
 
 ```powershell
-gh release create v0.8.2-preview `
+gh release create v0.8.3-preview `
   --repo oppvera/oppvera-watch `
   --prerelease `
   --target <commit> `
-  --title "Oppvera Watch 0.8.2 preview (Windows and Mac)" `
+  --title "Oppvera Watch 0.8.3 preview (Windows and Mac)" `
   --notes-file notes.md `
   $env:TEMP\OppveraWatch-x64-setup.exe
 ```
