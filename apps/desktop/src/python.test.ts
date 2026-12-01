@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
 	CAMOUFOX_PIP_SPEC,
 	formatPythonSetupError,
+	formatStepFailure,
 	pythonActivityLine,
 	pythonReleaseSupported,
 	pythonSetupBlockMessage,
@@ -77,6 +78,22 @@ describe("pythonActivityLine", () => {
 	it("drops progress bars that have no words", () => {
 		assert.equal(pythonActivityLine("##########"), null);
 		assert.equal(pythonActivityLine("   "), null);
+	});
+});
+
+describe("formatStepFailure", () => {
+	it("keeps Camoufox's error line and drops the progress bar", () => {
+		const message = formatStepFailure(
+			1,
+			"\rDownloading 0.9/1.3 GB\rDownloading 0.9/1.3 GB\nError: Connection broken: IncompleteRead\n",
+		);
+		assert.match(message, /^Error: Connection broken: IncompleteRead/);
+		assert.match(message, /exit 1$/);
+		assert.equal(message.includes("Downloading"), false);
+	});
+
+	it("falls back to the exit code when the process prints nothing", () => {
+		assert.equal(formatStepFailure(1, "\r###\r"), "exit 1");
 	});
 });
 
