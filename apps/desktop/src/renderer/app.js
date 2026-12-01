@@ -229,6 +229,8 @@ function showPythonProgress(progress) {
   const headline = progress.step
     ? `Step ${progress.step} of ${progress.total}: ${label}.`
     : `${label}.`;
+  const detail = progress.detail || "";
+  console.log("[watch setup]", detail ? `${headline} ${detail}` : headline);
   text("pythonHelp", headline);
   setPythonProgressDetail(progress.detail || "");
   const status = document.getElementById("python-status");
@@ -1460,14 +1462,15 @@ try {
       render(state);
       if (state && state.python && !state.python.ok) {
         setupCalloutDismissed = false;
-        text(
-          "pythonHelp",
-          state.python.message || "Camoufox setup did not finish.",
-        );
+        const message =
+          state.python.message || "Camoufox setup did not finish.";
+        console.error("[watch setup]", message);
+        text("pythonHelp", message);
       }
     } catch (error) {
       setupCalloutDismissed = false;
       const message = error.message || String(error);
+      console.error("[watch setup]", message);
       setError(message);
       text("pythonHelp", message);
       setPythonProgressDetail("");
