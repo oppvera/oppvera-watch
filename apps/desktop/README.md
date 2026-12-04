@@ -1,6 +1,6 @@
 # Oppvera Watch desktop
 
-Desktop capture client for hosted Oppvera, on macOS and Windows. Current version is **0.8.3** (`version` in `package.json`). The footer and About panel read that value.
+Desktop capture client for hosted Oppvera, on macOS and Windows. Current version is **0.8.4** (`version` in `package.json`). The footer and About panel read that value.
 
 Pair once per campaign from that campaign’s Visibility page. **Settings** stores every paired campaign under its company and lets you select **one**. Query bank and **Run** use that campaign. Paste another code on Settings to store another campaign. Open **Advanced settings** with the button on Settings when you want several campaigns to run on a schedule. Clicking the footer version label does not open Advanced settings. Provider logins are shared across campaigns. Pending captures sync with the token for the campaign they were captured under.
 

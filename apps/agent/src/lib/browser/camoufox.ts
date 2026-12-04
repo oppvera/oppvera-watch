@@ -82,6 +82,28 @@ if use_full_os_fonts:
     else:
         payload["fonts"] = full_os_fonts
 
+# fpgen raises RestrictiveConstraints when the host display bound matches some
+# screens in the model, but none of them for Firefox on this OS. A 1280x720
+# panel does that on macOS: 1280x720 is a real fingerprint screen, just not a
+# Mac one, while 1280x800 is. generate_fingerprint already retries without the
+# bound for InvalidConstraints (nothing fits at all). Do the same here.
+# launch_options still clamps the window to the real display afterwards.
+import camoufox.utils as camoufox_utils
+
+_generate_fingerprint = camoufox_utils.generate_fingerprint
+
+def _generate_fingerprint_best_effort(*args, **kwargs):
+    try:
+        return _generate_fingerprint(*args, **kwargs)
+    except Exception as exc:
+        if type(exc).__name__ != "RestrictiveConstraints" or kwargs.get("screen") is None:
+            raise
+        relaxed = dict(kwargs)
+        relaxed.pop("screen", None)
+        return _generate_fingerprint(*args, **relaxed)
+
+camoufox_utils.generate_fingerprint = _generate_fingerprint_best_effort
+
 options = launch_options(**payload)
 print(json.dumps(options))
 `;
