@@ -6,7 +6,7 @@ macOS shipping today is documented in [releasing-macos.md](releasing-macos.md). 
 
 ## Where we are today
 
-Windows ships as an **unsigned** internal preview. [v0.8.3-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.3-preview) is the current staff preview (Windows installer and macOS DMG). **Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1)** for the Visibility download. The staff table in [README.md](../../README.md) is the index of which preview is current.
+Windows ships as an **unsigned** internal preview. [v0.8.4-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4-preview) is the current staff preview (Windows installer and macOS DMG). **Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1)** for the Visibility download. The staff table in [README.md](../../README.md) is the index of which preview is current.
 
 The Windows asset is `OppveraWatch-x64-setup.exe`. It is an unsigned NSIS installer. SmartScreen says Windows protected your PC; staff choose **More info → Run anyway**. About shows the `version` in [apps/desktop/package.json](../../apps/desktop/package.json). There is still no `dist:win` script. The build command is in [Produce an installer](#produce-an-installer).
 
