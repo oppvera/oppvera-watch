@@ -2,29 +2,42 @@
 
 # Oppvera Watch
 
-**Oppvera Watch** is a desktop application that uses browser automation on macOS and Windows computer. It is like a software robot that you give instructions to. You can assign it tedious and repetitive tasks such as asking the same 50 questions to ChatGPT every week and recording the results in a spreadsheet.
+**Oppvera Watch** is a desktop application that uses browser automation on macOS and Windows computers. It is like a software robot that you give instructions to. You can assign it tedious and repetitive tasks such as asking the same 50 questions to ChatGPT every week and recording the results in a spreadsheet.
 Following your saved instructions, Oppvera Watch will automatically open up a special browser called Camoufox per a schedule you set. It then automatically goes to ChatGPT, Claude, Gemini, Perplexity, Google AI Overview and asks the questions you have organized into campaigns.  
 
 Oppvera Watch will then read the responses and citations. It will automatically upload the information to your private account on your cloud-based analysis system in [Oppvera](https://oppvera.com).
 
 You are free to connect Oppvera Watch to a different analysis engine.
 
-GEO scores, dashboards, and query-bank editing live on **hosted Oppvera**. 
-
-**Status (October 2026):** macOS client **0.6.0-alpha** pairs to Oppvera, runs the campaign query bank, queues captures offline (including failed checks), and syncs to the shared visibility store. Failed checks upload as outcomes so Oppvera does not treat them as “brand absent.” Schedules stay on this computer; hosted email does not start a capture. Hosted Oppvera scores rows, filters Watch vs Probe on the campaign visibility page, and shows a UI-vs-API compare panel when both sources exist for the same bank question. Engineering detail: [docs/plans/README.md](docs/plans/README.md).
-
+GEO scores, dashboards, and query-bank editing live on **hosted Oppvera**.
 
 ## Install
 
-1. On the campaign **Visibility** page in Oppvera, choose **Download Oppvera Watch** (macOS, Apple silicon). The file is also attached to [GitHub Releases](https://github.com/oppvera/oppvera-watch/releases/latest).
-2. Open the `.dmg` and drag **Oppvera Watch** to Applications.
-3. Current releases are **notarized** (open normally after install). Older unsigned builds may need `xattr`; see [releasing-macos.md](docs/runbooks/releasing-macos.md).
-4. Install [Python 3.12](https://www.python.org/downloads/) if the app asks, then use **Set up Camoufox Python** once.
-5. Paste a pairing code from that campaign’s Visibility page. Repeat for each campaign you want on this computer (one code per campaign).
+Packaged builds are on [GitHub Releases → Latest](https://github.com/oppvera/oppvera-watch/releases/latest):
 
-**macOS (Apple silicon):** [Installation video](https://youtu.be/oQsWRqGl80Q) — download, drag to Applications, Python, Camoufox setup, and pairing.
+| Platform | Download |
+| --- | --- |
+| **macOS** (Apple silicon) | `OppveraWatch-arm64.dmg` — also linked from the campaign **Visibility** page (**Download Oppvera Watch**) in hosted Oppvera |
+| **Windows** (11, 64-bit) | `OppveraWatch-x64-setup.exe` |
 
-You do not need Node.js, Git, or this repository to use the packaged installers ([Latest](https://github.com/oppvera/oppvera-watch/releases/latest): Mac `.dmg` and Windows `OppveraWatch-x64-setup.exe`). Developers can run from source with `pnpm dev:desktop`.
+You do not need Node.js, Git, or this repository for those installers. Developers can run from source with `pnpm dev:desktop`.
+
+### macOS (Apple silicon)
+
+1. Download **OppveraWatch-arm64.dmg** and open it. Drag **Oppvera Watch** to **Applications**.
+2. Open the app from Applications. Current Mac releases are **notarized** (normal install). Older unsigned builds or quarantine errors may need `xattr`; see [releasing-macos.md](docs/runbooks/releasing-macos.md).
+3. Install [Python 3.12](https://www.python.org/downloads/) (3.12–3.14 work; 3.15 does not) if the app asks. Quit and reopen Watch, then run **Set up Camoufox Python** on **Providers** once.
+4. On **Settings**, paste a pairing code from that campaign’s Visibility page. Repeat for each campaign you want on this computer (one code per campaign).
+
+**Video:** [Installation walkthrough](https://youtu.be/oQsWRqGl80Q) — download, Applications, Python, Camoufox setup, and pairing.
+
+### Windows (11, 64-bit)
+
+1. Download **OppveraWatch-x64-setup.exe** from Latest and run the installer. The Windows build is **unsigned**; if SmartScreen says Windows protected your PC, choose **More info → Run anyway**.
+2. Install [Python 3.12](https://www.python.org/downloads/) (3.12–3.14 work; 3.15 does not). Check **Add python.exe to PATH**. Turn off the Microsoft Store **python.exe** and **python3.exe** aliases. Quit and reopen Watch, then run **Set up Camoufox Python** on **Providers** once.
+3. On **Settings**, paste a pairing code from that campaign’s Visibility page. The name field is **This computer**. Repeat for each campaign (one code per campaign).
+
+Details for maintainers: [releasing-macos.md](docs/runbooks/releasing-macos.md), [releasing-windows.md](docs/runbooks/releasing-windows.md).
 
 ## How it works
 
@@ -80,9 +93,10 @@ See [apps/desktop/README.md](apps/desktop/README.md) for `WATCH_OPEN_DEVTOOLS` a
 
 | Who | Need |
 | --- | --- |
-| Anyone capturing | macOS or Windows, Python 3.10+, network, and a pairing code per campaign you capture |
-| Signed-in captures | Your consumer logins in the Camoufox window |
-| Developers | Node.js 20+, pnpm 10+, this git checkout |
+| Mac captures | Apple silicon Mac, **OppveraWatch-arm64.dmg** from Latest, Python 3.12–3.14 from python.org, network, pairing code per campaign |
+| Windows captures | Windows 11 x64, **OppveraWatch-x64-setup.exe** from Latest, Python 3.12–3.14 from python.org (PATH + no Store aliases), network, pairing code per campaign |
+| Signed-in captures | Your consumer logins in the Camoufox window (same on Mac and Windows) |
+| Developers | Node.js 20+, pnpm 10+, this git checkout (`pnpm dev:desktop` on either OS) |
 
 ## Develop
 
@@ -93,36 +107,22 @@ pnpm install
 pnpm dev:desktop
 ```
 
-To build a `.dmg` and publish it, see [docs/runbooks/releasing-macos.md](docs/runbooks/releasing-macos.md).
+To build installers: Mac `.dmg` — [releasing-macos.md](docs/runbooks/releasing-macos.md); Windows `.exe` — [releasing-windows.md](docs/runbooks/releasing-windows.md).
 
 Camoufox is pinned in `apps/desktop/src/python.ts` (`CAMOUFOX_PIP_SPEC`). It does not track the newest PyPI release on its own. Before a release, compare that pin with [camoufox on PyPI](https://pypi.org/project/camoufox/) and follow [apps/desktop/README.md](apps/desktop/README.md#camoufox-package-pin).
 
-## Data that stays on the Mac
+## Data that stays on this computer
 
-Under `~/Library/Application Support/Oppvera Watch/`:
+App data (pairing tokens, schedules, unsynced captures, Camoufox Python venv, Playwright session files):
 
-- Playwright session files (cookies / `storageState`)
-- Device pairing tokens (one per paired campaign)
-- Unsynced capture files
+| Platform | Location |
+| --- | --- |
+| **macOS** | `~/Library/Application Support/Oppvera Watch/` |
+| **Windows** | `%APPDATA%\Oppvera Watch\` (usually `C:\Users\<you>\AppData\Roaming\Oppvera Watch\`) |
 
-The Camoufox browser downloaded by Watch is cached at `~/Library/Caches/camoufox` (the Camoufox installer has no custom directory flag).
+The Camoufox browser downloaded by setup is cached separately (on Mac, `~/Library/Caches/camoufox`).
 
 Watch uploads question text, answer markdown, citations, provider labels, and ids. It never uploads cookies, `storageState`, passwords, or localStorage.
-
-## Internal staff previews
-
-Partner installs use [GitHub Releases → Latest](https://github.com/oppvera/oppvera-watch/releases/latest) ([**v0.8.4**](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4): notarized Mac and unsigned Windows). Older staff **preview** tags:
-
-| Release | Status |
-| --- | --- |
-| [v0.8.4-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4-preview) | **Deprecated** — superseded by [v0.8.4](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4) Latest. Do not install. |
-| [v0.8.3-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.3-preview) | **Deprecated** — superseded by 0.8.4. Do not install. |
-| [v0.8.2-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.2-preview) | **Deprecated** — superseded by 0.8.3. Do not install. |
-| [v0.8.1-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.1-preview) | **Deprecated** — superseded by 0.8.2. Do not install. |
-| [v0.8.0-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.0-preview) | **Deprecated** — superseded by 0.8.1. Do not install. |
-| [v0.7.4-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.4-preview) | **Deprecated** — superseded by 0.8.0. Do not install. |
-| [v0.7.3-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.3-preview) | **Deprecated** — superseded by 0.7.4; **assets removed**. Do not install. |
-| [v0.7.2-windows-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.2-windows-preview) | **Deprecated** — broken query-bank capture; **assets removed**. Do not install. |
 
 ## Documentation
 
