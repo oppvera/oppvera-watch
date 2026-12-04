@@ -22,7 +22,9 @@ GEO scores, dashboards, and query-bank editing live on **hosted Oppvera**.
 4. Install [Python 3.12](https://www.python.org/downloads/) if the app asks, then use **Set up Camoufox Python** once.
 5. Paste a pairing code from that campaign’s Visibility page. Repeat for each campaign you want on this computer (one code per campaign).
 
-You do not need Node.js, Git, or this repository to use the Mac installer. On Windows, run Oppvera Watch from this repository with `pnpm dev:desktop`.
+**macOS (Apple silicon):** [Installation video](https://youtu.be/oQsWRqGl80Q) — download, drag to Applications, Python, Camoufox setup, and pairing.
+
+You do not need Node.js, Git, or this repository to use the packaged installers ([Latest](https://github.com/oppvera/oppvera-watch/releases/latest): Mac `.dmg` and Windows `OppveraWatch-x64-setup.exe`). Developers can run from source with `pnpm dev:desktop`.
 
 ## How it works
 
@@ -109,11 +111,11 @@ Watch uploads question text, answer markdown, citations, provider labels, and id
 
 ## Internal staff previews
 
-Partner installs use [GitHub Releases → Latest](https://github.com/oppvera/oppvera-watch/releases/latest) (Visibility download). For **internal QA only**:
+Partner installs use [GitHub Releases → Latest](https://github.com/oppvera/oppvera-watch/releases/latest) ([**v0.8.4**](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4): notarized Mac and unsigned Windows). Older staff **preview** tags:
 
 | Release | Status |
 | --- | --- |
-| [v0.8.4-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4-preview) | **Current** staff preview for Mac and Windows. Not Latest — Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1). Tracks [PR #45](https://github.com/oppvera/oppvera-watch/pull/45). |
+| [v0.8.4-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4-preview) | **Deprecated** — superseded by [v0.8.4](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4) Latest. Do not install. |
 | [v0.8.3-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.3-preview) | **Deprecated** — superseded by 0.8.4. Do not install. |
 | [v0.8.2-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.2-preview) | **Deprecated** — superseded by 0.8.3. Do not install. |
 | [v0.8.1-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.1-preview) | **Deprecated** — superseded by 0.8.2. Do not install. |

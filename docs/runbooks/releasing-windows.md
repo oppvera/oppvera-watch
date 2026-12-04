@@ -6,7 +6,7 @@ macOS shipping today is documented in [releasing-macos.md](releasing-macos.md). 
 
 ## Where we are today
 
-Windows ships as an **unsigned** internal preview. [v0.8.4-preview](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4-preview) is the current staff preview (Windows installer and macOS DMG). **Latest stays [v0.7.1](https://github.com/oppvera/oppvera-watch/releases/tag/v0.7.1)** for the Visibility download. The staff table in [README.md](../../README.md) is the index of which preview is current.
+Windows ships on **[Latest](https://github.com/oppvera/oppvera-watch/releases/latest)** as an **unsigned** installer ([**v0.8.4**](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4) today, with the notarized Mac `.dmg`). Future Windows builds before signing may go on a **pre-release** preview tag first; the staff table in [README.md](../../README.md) indexes those tags.
 
 The Windows asset is `OppveraWatch-x64-setup.exe`. It is an unsigned NSIS installer. SmartScreen says Windows protected your PC; staff choose **More info → Run anyway**. About shows the `version` in [apps/desktop/package.json](../../apps/desktop/package.json). There is still no `dist:win` script. The build command is in [Produce an installer](#produce-an-installer).
 
@@ -14,7 +14,7 @@ Signing is not set up. The plan is [Azure Artifact Signing](#get-an-azure-artifa
 
 | Area | macOS (shipped) | Windows (this runbook) |
 | --- | --- | --- |
-| Who installs it | Partners, via GitHub Releases **Latest** | Internal staff, via a GitHub **pre-release**. Latest stays v0.7.1 |
+| Who installs it | Partners, via GitHub Releases **Latest** (Mac notarized; Windows unsigned on Latest since v0.8.4) | Optional **pre-release** preview tags for staff QA before you bump Latest |
 | Packaged target | `pnpm dist:mac` → arm64 `.dmg` | Manual `electron-builder --win --x64`. No `dist:win` script and no `win` block in `package.json` |
 | Signature | Developer ID, notarized | **Unsigned.** Plan: Azure Artifact Signing |
 | App data paths | `~/Library/Application Support/Oppvera Watch/` | `%APPDATA%\Oppvera Watch\` ([paths.ts](../../apps/desktop/src/paths.ts)) |
@@ -247,7 +247,7 @@ Get-AuthenticodeSignature "apps\desktop\.stage\release\Oppvera Watch Setup 0.8.3
 
 `Status` must be `Valid`, and the signer must be Oppkey, Inc. Then install that downloaded file and confirm SmartScreen shows Oppkey, Inc.
 
-Replace the preview asset with `gh release upload --clobber` and keep the release a pre-release, so Latest stays v0.7.1. Update the release notes that say the Windows installer is unsigned.
+Replace the preview asset with `gh release upload --clobber` and keep the release a pre-release until you promote that version to **Latest** (as with [v0.8.4](https://github.com/oppvera/oppvera-watch/releases/tag/v0.8.4)). Update the release notes that say the Windows installer is unsigned.
 
 Signing does not replace functional testing. Run the installed `.exe`, then pair, capture, and sync.
 
@@ -294,7 +294,7 @@ There is no `pnpm dist:win` yet. From the repo root in PowerShell, on the commit
 
 GitHub Releases on `oppvera/oppvera-watch` hold the bytes. The remote is `origin` (`oppvera/oppvera-watch`). Push tags there, never to `oneglanse`.
 
-Publish Windows as a **pre-release** so it does not become Latest. Latest stays **v0.7.1** until a partner Windows release is an explicit decision. Put the Windows installer and the Mac DMG for the same version on one preview tag when both exist.
+Publish new versions as a **pre-release** preview tag for staff QA when you are not ready to move **Latest**. When you promote a version (for example 0.8.4), create a non–pre-release tag with the Mac DMG and Windows installer. Put both assets on one preview tag while QA is in progress.
 
 Rename the installer to the stable asset name and upload it. If the preview tag already exists, use `gh release upload --clobber` instead of `gh release create`.
 
@@ -353,7 +353,7 @@ Usually pairing token or campaign id — not OS-specific. Confirm `%APPDATA%\Opp
 - [ ] Run the [unsigned build command](#produce-an-installer), or the Azure-signed command once the certificate profile exists.
 - [ ] `Get-AuthenticodeSignature` shows `NotSigned` for an unsigned preview, or `Valid` with signer Oppkey, Inc. for a signed build.
 - [ ] Smoke-test the **downloaded** installer: install, pair, capture, sync. Unsigned builds need **More info → Run anyway**.
-- [ ] Upload `OppveraWatch-x64-setup.exe` to the preview tag as a **pre-release**. Latest stays v0.7.1.
+- [ ] Upload `OppveraWatch-x64-setup.exe` to the preview tag as a **pre-release**, or to **Latest** when you promote that version.
 - [ ] Update the staff table in [README.md](../../README.md) and the release notes: Python 3.12.10, pairing, and whether the Windows installer is signed.
 
 ## Related docs
