@@ -39,6 +39,7 @@ import {
 	deviceByCampaign,
 	listDevices,
 	pendingCaptures,
+	deleteCapture,
 	readDevice,
 	readPrefs,
 	removeDevice,
@@ -114,6 +115,18 @@ type AppState = {
 	running: boolean;
 	retryFailedCount: number;
 	pendingSync: number;
+	pendingCaptures: Array<{
+		client_capture_id: string;
+		campaign_id: string;
+		campaign_name: string;
+		question: string;
+		provider_id: string;
+		provider_label: string;
+		captured_at: string;
+		sync_status: StoredCapture["sync_status"];
+		sync_error: string | null;
+		paired: boolean;
+	}>;
 	lastSyncAt: string | null;
 	lastSyncUploaded: number | null;
 	lastSyncFailed: number | null;
@@ -235,6 +248,29 @@ async function snapshot(): Promise<AppState> {
 	}
 	const prefs = readPrefs();
 	const devices = listDevices();
+	const waiting = pendingCaptures()
+		.slice()
+		.sort((a, b) => String(a.captured_at).localeCompare(String(b.captured_at)))
+		.map((capture) => {
+			const captureDevice = capture.campaign_id
+				? deviceByCampaign(capture.campaign_id)
+				: null;
+			return {
+				client_capture_id: capture.client_capture_id,
+				campaign_id: capture.campaign_id || "",
+				campaign_name:
+					capture.campaign_name ||
+					captureDevice?.campaign_name ||
+					"Unknown campaign",
+				question: capture.question,
+				provider_id: capture.provider_id,
+				provider_label: capture.provider_label,
+				captured_at: capture.captured_at,
+				sync_status: capture.sync_status,
+				sync_error: capture.sync_error || null,
+				paired: Boolean(captureDevice),
+			};
+		});
 	const scheduleSummaries = prefs.schedules
 		.filter((schedule) => schedule.enabled)
 		.map((schedule) =>
@@ -259,7 +295,8 @@ async function snapshot(): Promise<AppState> {
 		retryFailedCount: device
 			? countFailedInManifest(runItems, device.campaign_id)
 			: 0,
-		pendingSync: pendingCaptures().length,
+		pendingSync: waiting.length,
+		pendingCaptures: waiting,
 		lastSyncAt,
 		lastSyncUploaded,
 		lastSyncFailed,
@@ -603,6 +640,7 @@ async function syncPending(campaignId?: string): Promise<void> {
 	}
 	let uploaded = 0;
 	let failed = 0;
+	const errors: string[] = [];
 	for (const [, captures] of byKey) {
 		const campaign = captures[0]?.campaign_id;
 		const device = campaign ? deviceByCampaign(campaign) : null;
@@ -614,30 +652,43 @@ async function syncPending(campaignId?: string): Promise<void> {
 				writeCapture(row);
 				failed += 1;
 			}
+			errors.push("campaign not paired");
 			continue;
 		}
-		const results = await uploadCaptures(device, chunk[0]?.run_id || "", chunk);
-		for (const result of results) {
-			const match = chunk.find(
-				(row) => row.client_capture_id === result.client_capture_id,
-			);
-			if (!match) continue;
-			if (result.status === "created" || result.status === "exists") {
-				match.sync_status = "synced";
-				match.capture_id = result.capture_id;
-				uploaded += 1;
-			} else {
-				match.sync_status = "failed";
-				match.sync_error = result.status;
+		try {
+			const results = await uploadCaptures(device, chunk[0]?.run_id || "", chunk);
+			for (const result of results) {
+				const match = chunk.find(
+					(row) => row.client_capture_id === result.client_capture_id,
+				);
+				if (!match) continue;
+				if (result.status === "created" || result.status === "exists") {
+					match.sync_status = "synced";
+					match.capture_id = result.capture_id;
+					uploaded += 1;
+				} else {
+					match.sync_status = "failed";
+					match.sync_error = result.status;
+					failed += 1;
+					errors.push(result.status);
+				}
+				writeCapture(match);
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			for (const row of chunk) {
+				row.sync_status = "failed";
+				row.sync_error = message.slice(0, 500);
+				writeCapture(row);
 				failed += 1;
 			}
-			writeCapture(match);
+			errors.push(message);
 		}
 	}
 	lastSyncAt = new Date().toISOString();
 	lastSyncUploaded = pending.length === 0 ? 0 : uploaded;
 	lastSyncFailed = pending.length === 0 ? 0 : failed;
-	lastError = null;
+	lastError = errors.length ? [...new Set(errors)].join(" · ") : null;
 }
 
 async function refreshActiveBank(): Promise<void> {
@@ -938,8 +989,13 @@ ipcMain.handle("watch:syncNow", async () => {
 		await syncPending();
 	} catch (error) {
 		lastError = error instanceof Error ? error.message : String(error);
-		throw error;
 	}
+	return pushState();
+});
+
+ipcMain.handle("watch:deleteCapture", async (_event, clientCaptureId: string) => {
+	deleteCapture(String(clientCaptureId || ""));
+	lastError = null;
 	return pushState();
 });
 

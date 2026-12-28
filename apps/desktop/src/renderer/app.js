@@ -447,34 +447,99 @@ function captureWord(count) {
   return count === 1 ? "capture" : "captures";
 }
 
+function renderPendingCaptures(state) {
+  const list = document.getElementById("pendingCaptureList");
+  if (!list) return;
+  const rows = state.pendingCaptures || [];
+  list.replaceChildren();
+  if (!rows.length) {
+    list.hidden = true;
+    return;
+  }
+  list.hidden = false;
+  for (const row of rows) {
+    const item = document.createElement("li");
+    item.className = "pending-capture";
+    const textWrap = document.createElement("div");
+    textWrap.className = "pending-capture-text";
+    const title = document.createElement("p");
+    title.className = "pending-capture-title";
+    title.textContent = row.question || "Untitled question";
+    const meta = document.createElement("p");
+    meta.className = "hint";
+    const bits = [
+      row.campaign_name || "Unknown campaign",
+      displayName(RUN_DISPLAY, row.provider_id) || row.provider_label || "Provider",
+    ];
+    if (!row.paired) bits.push("campaign not paired");
+    else if (row.sync_error) bits.push(row.sync_error);
+    else if (row.sync_status === "failed") bits.push("sync failed");
+    meta.textContent = bits.join(" · ");
+    textWrap.append(title, meta);
+    const remove = document.createElement("button");
+    remove.className = "ghost";
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.disabled = Boolean(state.running);
+    remove.onclick = async () => {
+      if (!api || typeof api.deleteCapture !== "function") return;
+      try {
+        render(await api.deleteCapture(row.client_capture_id));
+      } catch (error) {
+        setError(error.message || String(error));
+      }
+    };
+    item.append(textWrap, remove);
+    list.appendChild(item);
+  }
+}
+
 function renderSync(state) {
   const unpaired = document.getElementById("syncUnpaired");
   const card = document.getElementById("syncCard");
   const headline = document.getElementById("syncHeadline");
   const detail = document.getElementById("syncDetail");
   const syncNow = document.getElementById("syncNow");
-  if (!state.paired) {
+  const pendingRows = state.pendingCaptures || [];
+  const pending = pendingRows.length || state.pendingSync || 0;
+  renderPendingCaptures(state);
+  if (!state.paired && pending === 0) {
     if (unpaired) unpaired.hidden = false;
     if (card) card.hidden = true;
     if (syncNow) syncNow.disabled = true;
     return;
   }
-  if (unpaired) unpaired.hidden = true;
+  if (unpaired) unpaired.hidden = Boolean(state.paired);
+  if (unpaired && !state.paired) {
+    unpaired.textContent =
+      "Pair a campaign to sync, or delete waiting captures below.";
+  } else if (unpaired) {
+    unpaired.textContent = "Pair before syncing.";
+  }
   if (card) card.hidden = false;
-  if (syncNow) syncNow.disabled = state.running;
+  if (syncNow) syncNow.disabled = state.running || !state.paired;
   if (!headline || !detail || !card) return;
 
   card.className = "sync-card";
-  const pending = state.pendingSync || 0;
   const uploaded = state.lastSyncUploaded;
   const failed = state.lastSyncFailed;
   const when = formatLastSync(state.lastSyncAt);
 
   if (pending > 0) {
-    card.classList.add("sync-card--pending");
+    const hasFailure =
+      Boolean(state.lastError) ||
+      pendingRows.some((row) => row.sync_status === "failed" || !row.paired);
+    card.classList.add(hasFailure ? "sync-card--warn" : "sync-card--pending");
     headline.textContent = `${pending} ${captureWord(pending)} waiting on this computer`;
-    detail.textContent =
-      "Sync sends answer text to Oppvera for scoring. You can sync now or after a run finishes.";
+    if (state.lastError) {
+      detail.textContent = state.lastError;
+    } else if (hasFailure) {
+      detail.textContent =
+        "Some captures could not upload. Delete a row, or pair that campaign again and sync.";
+    } else {
+      detail.textContent =
+        "Sync sends answer text to Oppvera for scoring. You can sync now or after a run finishes.";
+    }
     return;
   }
 
@@ -1500,11 +1565,13 @@ try {
       setError("");
       setBusy(syncNow, true, "Sync now", "Syncing…");
       try {
-        await api.syncNow();
+        const state = await api.syncNow();
+        if (state) render(state);
       } catch (error) {
         setError(error.message || String(error));
       } finally {
         setBusy(syncNow, false, "Sync now", "Syncing…");
+        if (latestState) render(latestState);
       }
     };
   }

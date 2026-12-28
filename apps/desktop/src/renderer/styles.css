@@ -426,8 +426,40 @@ ul {
 }
 
 #syncUnpaired[hidden],
-#syncCard[hidden] {
+#syncCard[hidden],
+#pendingCaptureList[hidden] {
   display: none;
+}
+
+.pending-capture-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+.pending-capture {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.pending-capture-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pending-capture-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.pending-capture .hint {
+  margin: 4px 0 0;
 }
 
 .top-meta {

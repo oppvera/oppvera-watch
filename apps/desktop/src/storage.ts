@@ -492,3 +492,17 @@ export function listCaptures(): StoredCapture[] {
 export function pendingCaptures(): StoredCapture[] {
 	return listCaptures().filter((row) => row.sync_status !== "synced");
 }
+
+function isSafeCaptureId(clientCaptureId: string): boolean {
+	return /^[A-Za-z0-9._-]+$/.test(clientCaptureId);
+}
+
+export function deleteCapture(clientCaptureId: string): boolean {
+	if (!isSafeCaptureId(clientCaptureId)) {
+		throw new Error("Invalid capture id.");
+	}
+	const path = capturePath(clientCaptureId);
+	if (!existsSync(path)) return false;
+	rmSync(path, { force: true });
+	return true;
+}
