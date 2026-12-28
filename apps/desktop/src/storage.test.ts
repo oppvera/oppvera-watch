@@ -19,6 +19,7 @@ import {
 	pendingCaptures,
 	deleteCapture,
 	writeCapture,
+	setDeviceTokenStatus,
 } from "./storage.ts";
 
 function sampleDevice(campaignId: string, name: string) {
@@ -139,6 +140,22 @@ describe("device store", () => {
 		clearDevice();
 		assert.equal(listDevices().length, 0);
 		assert.equal(readDevice(), null);
+	});
+
+	it("marks a stored campaign revoked and clears that mark on a new pair", () => {
+		saveDevice(sampleDevice("camp-a", "Alpha"));
+		assert.equal(setDeviceTokenStatus("camp-a", "revoked"), true);
+		assert.equal(setDeviceTokenStatus("camp-a", "revoked"), false);
+		assert.equal(listDevices()[0]?.token_status, "revoked");
+		assert.equal(readDevice()?.campaign_id, "camp-a");
+		saveDevice({
+			...sampleDevice("camp-a", "Alpha"),
+			device_token: "token-camp-a-new",
+			token_status: "ok",
+		});
+		assert.equal(listDevices()[0]?.token_status, "ok");
+		assert.equal(listDevices()[0]?.device_token, "token-camp-a-new");
+		assert.equal(setDeviceTokenStatus("missing", "revoked"), false);
 	});
 
 	it("migrates an enabled weekly check into a company schedule", () => {

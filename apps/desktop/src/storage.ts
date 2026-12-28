@@ -38,6 +38,7 @@ export type DeviceRecord = {
 	company_name: string;
 	brand_domain: string;
 	paired_at: string;
+	token_status?: "ok" | "revoked";
 };
 
 export const DEFAULT_MAX_GROUP_SIZE = 2;
@@ -285,6 +286,21 @@ export function readDevice(): DeviceRecord | null {
 
 export function deviceByCampaign(campaignId: string): DeviceRecord | null {
 	return listDevices().find((device) => device.campaign_id === campaignId) ?? null;
+}
+
+export function setDeviceTokenStatus(
+	campaignId: string,
+	token_status: "ok" | "revoked",
+): boolean {
+	const devices = listDevices();
+	const index = devices.findIndex((device) => device.campaign_id === campaignId);
+	if (index < 0) return false;
+	const current = devices[index]!;
+	if (current.token_status === token_status) return false;
+	const next = devices.slice();
+	next[index] = { ...current, token_status };
+	writeDevices(next);
+	return true;
 }
 
 export function saveDevice(record: DeviceRecord): void {
