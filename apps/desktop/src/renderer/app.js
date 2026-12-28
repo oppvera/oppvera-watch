@@ -712,6 +712,15 @@ function pairButtonLabel(state) {
   return state && (state.campaigns || []).length ? "Add campaign" : "Pair campaign";
 }
 
+function campaignIsRevoked(campaign) {
+  return Boolean(campaign && campaign.token_status === "revoked");
+}
+
+function campaignLabelText(campaign) {
+  const name = (campaign && campaign.campaign_name) || "Campaign";
+  return campaignIsRevoked(campaign) ? `${name} · Token revoked` : name;
+}
+
 function appendCampaignRow(parent, campaign, state, radioName) {
   const row = document.createElement("div");
   row.className = "campaign-row";
@@ -724,10 +733,11 @@ function appendCampaignRow(parent, campaign, state, radioName) {
     if (!api) return;
     render(await api.unpair({ campaignId: campaign.campaign_id }));
   };
+  if (campaignIsRevoked(campaign)) row.classList.add("token-revoked");
   if (!radioName) {
     const name = document.createElement("span");
     name.className = "campaign-name";
-    name.textContent = campaign.campaign_name;
+    name.textContent = campaignLabelText(campaign);
     row.append(name, remove);
     parent.appendChild(row);
     return;
@@ -747,7 +757,7 @@ function appendCampaignRow(parent, campaign, state, radioName) {
       setError(error.message || String(error));
     }
   };
-  label.append(radio, document.createTextNode(` ${campaign.campaign_name}`));
+  label.append(radio, document.createTextNode(` ${campaignLabelText(campaign)}`));
   row.append(label, remove);
   parent.appendChild(row);
 }
@@ -867,6 +877,7 @@ function renderCompanySchedules(state) {
     for (const campaign of group.campaigns) {
       const row = document.createElement("div");
       row.className = "campaign-row";
+      if (campaignIsRevoked(campaign)) row.classList.add("token-revoked");
       const label = document.createElement("label");
       const box = document.createElement("input");
       box.type = "checkbox";
@@ -875,7 +886,7 @@ function renderCompanySchedules(state) {
       box.value = campaign.campaign_id;
       box.checked = selected.has(campaign.campaign_id);
       box.disabled = state.running;
-      label.append(box, document.createTextNode(` ${campaign.campaign_name}`));
+      label.append(box, document.createTextNode(` ${campaignLabelText(campaign)}`));
       const remove = document.createElement("button");
       remove.className = "ghost";
       remove.type = "button";
@@ -1102,7 +1113,7 @@ function render(state) {
   const pairStatus = document.getElementById("pairStatus");
   renderStoredCampaigns(state);
   if (state.paired && state.device) {
-    const summary = `${state.device.company_name} / ${state.device.campaign_name}`;
+    const summary = `${state.device.company_name} / ${campaignLabelText(state.device)}`;
     text("campaignHint", summary);
     if (pairStatus) pairStatus.textContent = state.device.api_base;
     const apiBase = document.getElementById("apiBase");

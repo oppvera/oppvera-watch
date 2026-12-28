@@ -705,6 +705,11 @@ ul {
   flex-shrink: 0;
 }
 
+.campaign-row.token-revoked .campaign-name,
+.campaign-row.token-revoked label {
+  color: #b42318;
+}
+
 .schedule-fields {
   display: flex;
   flex-wrap: wrap;

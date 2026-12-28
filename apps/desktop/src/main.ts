@@ -25,7 +25,7 @@ import {
 } from "@oneglanse/agent/auth-sessions";
 import type { QueryBankItem } from "./oppvera.js";
 import {
-	fetchDeviceIdentity,
+	checkDevice,
 	fetchQueryBank,
 	pairDevice,
 	uploadCaptures,
@@ -44,6 +44,7 @@ import {
 	readPrefs,
 	removeDevice,
 	saveDevice,
+	setDeviceTokenStatus,
 	updateDeviceLabels,
 	setActiveCampaign,
 	setLastRunProviders,
@@ -348,6 +349,12 @@ async function captureCampaignIds(
 			lastError = `Campaign ${campaignId} is not paired.`;
 			continue;
 		}
+		try {
+			await ensureCampaignToken(device);
+		} catch (error) {
+			lastError = error instanceof Error ? error.message : String(error);
+			continue;
+		}
 		let bank: QueryBankItem[] = [];
 		try {
 			bank = await fetchQueryBank(device);
@@ -433,28 +440,54 @@ async function pushState(): Promise<AppState> {
 
 let labelRefresh: Promise<boolean> | null = null;
 
+function revokedTokenMessage(campaignName: string): string {
+	return `${campaignName} token was revoked. Pair that campaign again in Settings, or remove it.`;
+}
+
 async function refreshPairedLabelsOnce(): Promise<boolean> {
 	let changed = false;
 	for (const device of listDevices()) {
-		try {
-			const identity = await fetchDeviceIdentity(device);
-			if (!identity || identity.campaign_id !== device.campaign_id) continue;
-			if (
-				updateDeviceLabels(device.campaign_id, {
-					campaign_name: identity.campaign_name,
-					company_name: identity.company_name,
-				})
-			) {
-				changed = true;
-			}
-		} catch (error) {
+		const check = await checkDevice(device);
+		if (check.kind === "unreachable") {
 			console.error(
-				`[watch] campaign name refresh failed for ${device.campaign_id}:`,
-				error,
+				`[watch] campaign token check failed for ${device.campaign_id}:`,
+				check.message,
 			);
+			continue;
+		}
+		if (check.kind === "revoked") {
+			if (setDeviceTokenStatus(device.campaign_id, "revoked")) changed = true;
+			continue;
+		}
+		if (setDeviceTokenStatus(device.campaign_id, "ok")) changed = true;
+		const identity = check.identity;
+		if (!identity || identity.campaign_id !== device.campaign_id) continue;
+		if (
+			updateDeviceLabels(device.campaign_id, {
+				campaign_name: identity.campaign_name,
+				company_name: identity.company_name,
+			})
+		) {
+			changed = true;
 		}
 	}
 	return changed;
+}
+
+async function ensureCampaignToken(device: DeviceRecord): Promise<void> {
+	const latest = deviceByCampaign(device.campaign_id) ?? device;
+	const check = await checkDevice(latest);
+	if (check.kind === "revoked") {
+		setDeviceTokenStatus(latest.campaign_id, "revoked");
+		throw new Error(revokedTokenMessage(latest.campaign_name));
+	}
+	if (check.kind === "ok") {
+		setDeviceTokenStatus(latest.campaign_id, "ok");
+		return;
+	}
+	if (latest.token_status === "revoked") {
+		throw new Error(revokedTokenMessage(latest.campaign_name));
+	}
 }
 
 function refreshPairedLabels(): Promise<boolean> {
@@ -697,6 +730,7 @@ async function refreshActiveBank(): Promise<void> {
 		queries = [];
 		return;
 	}
+	await ensureCampaignToken(device);
 	queries = await fetchQueryBank(device);
 }
 
@@ -741,8 +775,10 @@ const createWindow = () => {
 		if (running) return;
 		void refreshActiveBank()
 			.then(() => pushState())
-			.catch((error) => {
+			.catch(async (error) => {
+				lastError = error instanceof Error ? error.message : String(error);
 				console.error("[watch] query bank refresh failed:", error);
+				await pushState();
 			});
 	});
 	void win.loadFile(join(here, "renderer", "index.html"));
@@ -1192,6 +1228,13 @@ ipcMain.handle(
 	) => {
 	const device = readDevice();
 	if (!device) throw new Error("Pair first.");
+	try {
+		await ensureCampaignToken(device);
+	} catch (error) {
+		lastError = error instanceof Error ? error.message : String(error);
+		await pushState();
+		throw error;
+	}
 	if (queries.length === 0) {
 		throw new Error("The campaign query bank is empty. Add questions in Oppvera.");
 	}
@@ -1233,6 +1276,13 @@ ipcMain.handle(
 	async (_event, payload: { providers: Provider[] } | Provider[]) => {
 		const device = readDevice();
 		if (!device) throw new Error("Pair first.");
+		try {
+			await ensureCampaignToken(device);
+		} catch (error) {
+			lastError = error instanceof Error ? error.message : String(error);
+			await pushState();
+			throw error;
+		}
 		if (queries.length === 0) {
 			throw new Error("The campaign query bank is empty. Add questions in Oppvera.");
 		}

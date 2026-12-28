@@ -113,6 +113,7 @@ export async function pairDevice(input: {
 		company_name: payload.company_name,
 		brand_domain: payload.brand_domain,
 		paired_at: new Date().toISOString(),
+		token_status: "ok",
 	};
 }
 
@@ -124,29 +125,56 @@ export type DeviceIdentity = {
 	brand_domain: string;
 };
 
-export async function fetchDeviceIdentity(
-	device: DeviceRecord,
-): Promise<DeviceIdentity | null> {
-	const response = await probeFetch(device, "/api/probe/device");
-	if (response.status === 404) return null;
+export type DeviceCheck =
+	| { kind: "ok"; identity: DeviceIdentity | null }
+	| { kind: "revoked" }
+	| { kind: "unreachable"; message: string };
+
+export async function checkDevice(device: DeviceRecord): Promise<DeviceCheck> {
+	let response: Response;
+	try {
+		response = await probeFetch(device, "/api/probe/device");
+	} catch (error) {
+		return {
+			kind: "unreachable",
+			message: error instanceof Error ? error.message : String(error),
+		};
+	}
+	if (
+		response.status === 401 ||
+		response.status === 403 ||
+		response.status === 404
+	) {
+		return { kind: "revoked" };
+	}
 	if (!response.ok) {
-		throw new Error(await readDetail(response));
+		return { kind: "unreachable", message: await readDetail(response) };
 	}
-	const payload = (await response.json()) as Partial<DeviceIdentity>;
-	if (!payload.campaign_id || typeof payload.campaign_name !== "string") {
-		return null;
+	try {
+		const payload = (await response.json()) as Partial<DeviceIdentity>;
+		if (!payload.campaign_id || typeof payload.campaign_name !== "string") {
+			return { kind: "ok", identity: null };
+		}
+		return {
+			kind: "ok",
+			identity: {
+				campaign_id: payload.campaign_id,
+				campaign_name: payload.campaign_name,
+				company_id: payload.company_id ?? null,
+				company_name:
+					typeof payload.company_name === "string" ? payload.company_name : "",
+				brand_domain:
+					typeof payload.brand_domain === "string"
+						? payload.brand_domain
+						: device.brand_domain,
+			},
+		};
+	} catch (error) {
+		return {
+			kind: "unreachable",
+			message: error instanceof Error ? error.message : String(error),
+		};
 	}
-	return {
-		campaign_id: payload.campaign_id,
-		campaign_name: payload.campaign_name,
-		company_id: payload.company_id ?? null,
-		company_name:
-			typeof payload.company_name === "string" ? payload.company_name : "",
-		brand_domain:
-			typeof payload.brand_domain === "string"
-				? payload.brand_domain
-				: device.brand_domain,
-	};
 }
 
 export async function fetchQueryBank(device: DeviceRecord): Promise<QueryBankItem[]> {
