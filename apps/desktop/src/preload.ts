@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld("watch", {
 		ipcRenderer.invoke("watch:retryFailedRun", payload),
 	stopRun: () => ipcRenderer.invoke("watch:stopRun"),
 	syncNow: () => ipcRenderer.invoke("watch:syncNow"),
+	deleteCapture: (clientCaptureId: string) =>
+		ipcRenderer.invoke("watch:deleteCapture", clientCaptureId),
 	setupPython: () => ipcRenderer.invoke("watch:setupPython"),
 	onPythonProgress: (handler: (progress: unknown) => void) => {
 		const listener = (_event: unknown, progress: unknown) => handler(progress);

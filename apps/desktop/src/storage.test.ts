@@ -16,6 +16,9 @@ import {
 	updateDeviceLabels,
 	setMaxGroupSize,
 	listCaptures,
+	pendingCaptures,
+	deleteCapture,
+	writeCapture,
 } from "./storage.ts";
 
 function sampleDevice(campaignId: string, name: string) {
@@ -190,6 +193,75 @@ describe("device store", () => {
 		});
 		assert.equal(readPrefs().schedules[0]?.lastAutoRunWeek, null);
 		assert.equal(readPrefs().schedules[0]?.hour, 11);
+	});
+
+	it("lists unsynced captures and deletes one by id", () => {
+		writeCapture({
+			client_capture_id: "cap-pending",
+			run_id: "run-1",
+			source: "watch",
+			provider_id: "chatgpt",
+			provider_label: "ChatGPT.com (signed-in session)",
+			grounded: null,
+			query_item_id: "q1",
+			question: "Waiting question",
+			raw_answer: "A",
+			citations: [],
+			captured_at: "2026-09-28T00:00:00.000Z",
+			account_hint: null,
+			campaign_id: "camp-old",
+			campaign_name: "Old campaign",
+			sync_status: "pending",
+		});
+		writeCapture({
+			client_capture_id: "cap-failed",
+			run_id: "run-1",
+			source: "watch",
+			provider_id: "claude",
+			provider_label: "Claude.ai (signed-in session)",
+			grounded: null,
+			query_item_id: "q2",
+			question: "Failed question",
+			raw_answer: "A",
+			citations: [],
+			captured_at: "2026-09-28T00:01:00.000Z",
+			account_hint: null,
+			campaign_id: "camp-old",
+			campaign_name: "Old campaign",
+			sync_status: "failed",
+			sync_error: "401 from the probe API",
+		});
+		writeCapture({
+			client_capture_id: "cap-synced",
+			run_id: "run-2",
+			source: "watch",
+			provider_id: "chatgpt",
+			provider_label: "ChatGPT.com (signed-in session)",
+			grounded: null,
+			query_item_id: "q3",
+			question: "Synced question",
+			raw_answer: "A",
+			citations: [],
+			captured_at: "2026-09-28T00:02:00.000Z",
+			account_hint: null,
+			campaign_id: "camp-new",
+			campaign_name: "New campaign",
+			sync_status: "synced",
+		});
+		assert.deepEqual(
+			pendingCaptures()
+				.map((row) => row.client_capture_id)
+				.sort(),
+			["cap-failed", "cap-pending"],
+		);
+		assert.equal(deleteCapture("cap-pending"), true);
+		assert.equal(deleteCapture("cap-pending"), false);
+		assert.deepEqual(
+			pendingCaptures().map((row) => row.client_capture_id),
+			["cap-failed"],
+		);
+		assert.equal(listCaptures().length, 2);
+		assert.throws(() => deleteCapture("../watch.json"), /Invalid capture id/);
 	});
 
 	it("saves a subset of campaigns and rejects an empty selection", () => {
